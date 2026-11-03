@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { GroupsIcon, TuneIcon } from '../../components/icons'
 import { isOpen } from '../../lib/utils'
 import { useApp, useDirtyCount } from '../../state/AppState'
-import { Notifications, ThemeMenu, UserMenu } from './AccountControls'
+import { Notifications, UserMenu } from './AccountControls'
 
 function RailItem({ label, icon, selected, badge, onClick, hint }: { label: string; icon: ReactNode; selected?: boolean; badge?: ReactNode; onClick: () => void; hint?: string }) {
   return (
@@ -62,7 +62,6 @@ export function AppRail({ onLeave, onToggleNav }: { onLeave: (signOut: boolean) 
       )}
       <div className="mt-auto flex w-full flex-col items-center gap-1.5 border-t border-line pt-2">
         <Notifications />
-        <ThemeMenu />
         <UserMenu onLeave={onLeave} />
       </div>
     </nav>

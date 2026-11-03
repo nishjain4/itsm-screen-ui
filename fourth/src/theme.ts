@@ -25,20 +25,6 @@ export const theme = createTheme({
         action: { hover: 'rgba(36, 36, 36, 0.05)', selected: 'rgba(91, 95, 199, 0.10)' },
       },
     },
-    dark: {
-      palette: {
-        primary: { main: '#7f85f5', dark: '#9299f7' },
-        secondary: { main: '#a78bfa' },
-        error: { main: '#f1707b' },
-        warning: { main: '#fbbf24' },
-        success: { main: '#54b054' },
-        info: { main: '#479ef5' },
-        background: { default: '#1f1f1f', paper: '#292929' },
-        text: { primary: '#ffffff', secondary: '#adadad' },
-        divider: '#3d3d3d',
-        action: { hover: 'rgba(255, 255, 255, 0.06)', selected: 'rgba(127, 133, 245, 0.18)' },
-      },
-    },
   },
   shape: { borderRadius: 10 },
   typography: {

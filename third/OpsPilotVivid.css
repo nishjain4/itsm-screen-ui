@@ -48,6 +48,7 @@
   --gate-bg: #0b1730;
 }
 
+/*
 [data-theme="dark"] {
   color-scheme: dark;
   --background: #080c14;
@@ -81,7 +82,8 @@
   --shadow-md: 0 6px 16px -4px rgb(0 0 0 / .55);
   --shadow-lg: 0 24px 48px -12px rgb(0 0 0 / .7);
   --gate-bg: #050912;
-}
+} 
+*/
 
 /* ---------- Base ---------- */
 *, *::before, *::after { box-sizing: border-box }

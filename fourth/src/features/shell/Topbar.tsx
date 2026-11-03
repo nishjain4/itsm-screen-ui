@@ -7,7 +7,7 @@ import { BackIcon } from '../../components/icons'
 import { BrandMark } from '../../components/ui'
 import { formatDateTime, relTime } from '../../lib/utils'
 import { useApp } from '../../state/AppState'
-import { Notifications, ThemeMenu, UserMenu } from './AccountControls'
+import { Notifications, UserMenu } from './AccountControls'
 
 function useTick(ms: number) {
   const [, setT] = useState(0)
@@ -44,7 +44,6 @@ export function Topbar({ onLeave }: { onLeave: (signOut: boolean) => void }) {
           {app.role !== 'admin' && (
             <>
               <Notifications inTopbar />
-              <ThemeMenu inTopbar />
               <UserMenu onLeave={onLeave} inTopbar />
             </>
           )}

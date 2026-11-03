@@ -13,9 +13,8 @@ import Menu from '@mui/material/Menu'
 import MenuItem from '@mui/material/MenuItem'
 import Popover from '@mui/material/Popover'
 import Tooltip from '@mui/material/Tooltip'
-import { useColorScheme } from '@mui/material/styles'
 import { useState } from 'react'
-import { BellIcon, CheckIcon, DarkIcon, EyeIcon, LightIcon, LogoutIcon, ShieldIcon, SwitchIcon, VideoIcon } from '../../components/icons'
+import { BellIcon, CheckIcon, EyeIcon, LogoutIcon, ShieldIcon, SwitchIcon, VideoIcon } from '../../components/icons'
 import { formatDate, initials, statusTone, toneClass } from '../../lib/utils'
 import { useApp } from '../../state/AppState'
 
@@ -87,50 +86,6 @@ export function Notifications({ inTopbar = false }: { inTopbar?: boolean } = {})
           {!items.length && <p className="p-8 text-center text-sm text-muted">You're all caught up.</p>}
         </List>
       </Popover>
-    </>
-  )
-}
-
-export function ThemeMenu({ inTopbar = false }: { inTopbar?: boolean } = {}) {
-  const { mode, setMode } = useColorScheme()
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
-  const opts: ['light' | 'dark', string, SvgIconComponent][] = [
-    ['light', 'Light', LightIcon],
-    ['dark', 'Dark', DarkIcon],
-  ]
-  return (
-    <>
-      <Tooltip title="Theme" placement={inTopbar ? 'bottom' : 'right'}>
-        <IconButton sx={railBtn} aria-label="Change theme" aria-haspopup="menu" aria-expanded={!!anchor} onClick={e => setAnchor(e.currentTarget)}>
-          {mode === 'dark' ? <DarkIcon /> : <LightIcon />}
-        </IconButton>
-      </Tooltip>
-      <Menu
-        anchorEl={anchor}
-        open={!!anchor}
-        onClose={() => setAnchor(null)}
-        anchorOrigin={inTopbar ? { vertical: 'bottom', horizontal: 'right' } : ANCHOR}
-        transformOrigin={inTopbar ? { vertical: 'top', horizontal: 'right' } : TRANSFORM}
-        slotProps={{ paper: { sx: { ml: inTopbar ? 0 : 1 } } }}
-      >
-        {opts.map(([value, text, Icon]) => (
-          <MenuItem
-            key={value}
-            selected={mode === value}
-            role="menuitemradio"
-            aria-checked={mode === value}
-            onClick={() => {
-              setMode(value)
-              setAnchor(null)
-            }}
-            sx={{ minWidth: 180 }}
-          >
-            <ListItemIcon><Icon fontSize="small" /></ListItemIcon>
-            <ListItemText>{text}</ListItemText>
-            {mode === value && <CheckIcon fontSize="small" color="primary" />}
-          </MenuItem>
-        ))}
-      </Menu>
     </>
   )
 }

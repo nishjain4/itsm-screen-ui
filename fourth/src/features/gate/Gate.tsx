@@ -1,11 +1,8 @@
 import type { SvgIconComponent } from '@mui/icons-material'
 import ButtonBase from '@mui/material/ButtonBase'
 import Chip from '@mui/material/Chip'
-import IconButton from '@mui/material/IconButton'
-import Tooltip from '@mui/material/Tooltip'
-import { useColorScheme } from '@mui/material/styles'
 import type { ReactNode } from 'react'
-import { BoltIcon, ChevronRightIcon, DarkIcon, DashboardIcon, LightIcon, LockIcon, SearchIcon, ShieldIcon, TuneIcon } from '../../components/icons'
+import { BoltIcon, ChevronRightIcon, DashboardIcon, LockIcon, SearchIcon, ShieldIcon, TuneIcon } from '../../components/icons'
 import { BrandMark } from '../../components/ui'
 import { useApp } from '../../state/AppState'
 import type { Role } from '../../types'
@@ -36,11 +33,9 @@ function RoleCard({ role, title, desc, icon, tags, accent }: { role: Role; title
 }
 
 export function Gate() {
-  const { mode, setMode } = useColorScheme()
-  const dark = mode === 'dark'
   return (
     <section aria-labelledby="gate-title" className="grid min-h-screen bg-canvas lg:grid-cols-[1.05fr_1fr]">
-      <div className="relative flex flex-col gap-8 overflow-hidden bg-[#0b1730] px-7 py-8 text-slate-200 sm:px-14 sm:py-10 dark:bg-[#050912]">
+      <div className="relative flex flex-col gap-8 overflow-hidden bg-[#0b1730] px-7 py-8 text-slate-200 sm:px-14 sm:py-10">
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(1200px_600px_at_-10%_-10%,rgb(37_99_235/.45),transparent_60%),radial-gradient(800px_500px_at_110%_110%,rgb(124_58_237/.35),transparent_60%)]" />
         <div aria-hidden className="gate-grid pointer-events-none absolute inset-0" />
         <div className="relative flex items-center gap-2.5">
@@ -72,13 +67,6 @@ export function Gate() {
       </div>
 
       <div className="flex flex-col px-7 py-6 sm:px-10">
-        <div className="flex items-center justify-between">
-          <Tooltip title={dark ? 'Switch to light theme' : 'Switch to dark theme'}>
-            <IconButton aria-label="Toggle colour theme" onClick={() => setMode(dark ? 'light' : 'dark')}>
-              {dark ? <DarkIcon fontSize="small" /> : <LightIcon fontSize="small" />}
-            </IconButton>
-          </Tooltip>
-        </div>
         <div className="m-auto flex w-full max-w-[460px] flex-col gap-2 py-8">
           <p className="text-[11px] font-semibold tracking-[.08em] text-primary uppercase">Choose a workspace</p>
           <h2 id="gate-title" className="text-[28px] font-semibold tracking-tight">

@@ -264,6 +264,7 @@ function returnToRolePicker() {
   activeWorkspaceRole = null;
   document.body.removeAttribute('data-role');
 }
+/*
 function applyTheme(theme) {
   const t = THEMES.find(x => x[0] === theme) || THEMES[0];
   document.documentElement.dataset.theme = t[0];
@@ -272,6 +273,8 @@ function applyTheme(theme) {
 }
 function cycleTheme() { const i = THEMES.findIndex(x => x[0] === document.documentElement.dataset.theme); applyTheme(THEMES[(i + 1) % THEMES.length][0]) }
 function initTheme() { let s = 'midnight'; try { s = localStorage.getItem('opspilot-dev-theme') || s } catch (e) { } applyTheme(s) }
+*/
+
 
 /* ---------- Modals ---------- */
 function modal(title, body, footer) {
@@ -331,7 +334,7 @@ function jumpToPolicies(id) {
 /* ---------- Bindings ---------- */
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => showPage(b.dataset.page));
 el('switchWs').onclick = returnToRolePicker;
-el('themeBtn').onclick = cycleTheme; el('themeGate').onclick = cycleTheme;
+/* el('themeBtn').onclick = cycleTheme; el('themeGate').onclick = cycleTheme; */
 const FILTER_IDS = ['query', 'fromDate', 'toDate', 'creatorFilter', 'groupFilter', 'statusFilter'];
 FILTER_IDS.forEach(id => el(id).addEventListener(id === 'query' ? 'input' : 'change', renderIncidents));
 el('clearFilters').onclick = () => { FILTER_IDS.forEach(id => el(id).value = ''); renderIncidents() };
