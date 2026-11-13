@@ -14,6 +14,7 @@ import { ControlRoom } from '../control/ControlRoom'
 import { AppRail } from './AppRail'
 import { TeamsPane } from './TeamsPane'
 import { Topbar } from './Topbar'
+import { runAction, logger } from '../../lib/logger'
 
 const PANE = 300
 
@@ -38,7 +39,7 @@ export function AppShell() {
   }, [desktop])
 
   const leave = useCallback(
-    async (signOut: boolean) => {
+    (signOut: boolean) => runAction('workspace.leave', async () => {
       if (dirty) {
         const ok = await confirm({
           title: 'Leave with unsaved changes?',
@@ -46,11 +47,17 @@ export function AppShell() {
           confirmLabel: 'Discard and leave',
           tone: 'danger',
         })
-        if (!ok) return
+        if (!ok) {
+          logger.info('workspace.leave.cancelled')
+          return
+        }
+      }
+      if (signOut) {
+        await app.signOutMicrosoft()
+        toast('You have been signed out.', { title: 'Signed out' })
       }
       app.resetSession()
-      if (signOut) toast('You have been signed out of the preview.', { title: 'Signed out' })
-    },
+    }),
     [dirty, confirm, app, toast],
   )
 

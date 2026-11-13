@@ -1,12 +1,21 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode, type SetStateAction } from 'react'
 import { useToast } from '../components/Toast'
 import { CORE_FEATURES, CORE_LABELS, INCIDENTS, PROFILES, makeChannel, seedAudit, seedGroups } from '../data/mock'
+import { logger } from '../lib/logger'
+import { loadCachedMicrosoftProfile, signInMicrosoft, signOutMicrosoft, type MicrosoftProfile } from '../lib/microsoftAuth'
+import { fetchConfiguredTeams, mergeConfiguredTeams, saveChannelMonitoring } from '../lib/teams'
 import { EMPTY_FILTERS, policyKey, store } from '../lib/utils'
 import type { AuditEntry, AuditKind, BoardView, Channel, ChannelRef, ControlTab, CoreValues, Filters, Group, Incident, Page, Role, SortState } from '../types'
 
+type WorkspaceProfile = (typeof PROFILES)[Role] & { id?: string }
+
 interface AppContextValue {
   role: Role | null
-  profile: (typeof PROFILES)[Role] | null
+  profile: WorkspaceProfile | null
+  authLoading: boolean
+  authError: string | null
+  signInWithMicrosoft: () => Promise<void>
+  signOutMicrosoft: () => Promise<void>
   enterWorkspace: (role: Role) => void
   resetSession: () => void
 
@@ -30,6 +39,8 @@ interface AppContextValue {
 
   incidents: Incident[]
   groups: Group[]
+  teamsLoading: boolean
+  teamsError: string | null
   audit: AuditEntry[]
 
   policyDraft: Record<string, CoreValues>
@@ -42,7 +53,7 @@ interface AppContextValue {
   jumpToPolicies: (groupId: string) => void
 
   updateChannel: (groupId: string, name: string, update: (c: Channel, g: Group) => Channel) => void
-  setChannelsEnabled: (groupId: string, changes: { name: string; on: boolean }[]) => void
+  setChannelsEnabled: (groupId: string, changes: { name: string; on: boolean }[]) => Promise<void>
   addChannel: (groupId: string, name: string) => void
   logAudit: (action: string, target: string, detail: string, kind: AuditKind) => void
 
@@ -62,13 +73,25 @@ let auditSeq = 100
 export function AppProvider({ children }: { children: ReactNode }) {
   const toast = useToast()
   const [role, setRole] = useState<Role | null>(null)
+  const [microsoftProfile, setMicrosoftProfile] = useState<MicrosoftProfile | null>(null)
+  const [authLoading, setAuthLoading] = useState(false)
+  const [authError, setAuthError] = useState<string | null>(null)
   const [page, setPage] = useState<Page>('console')
   const [controlTab, setControlTab] = useState<ControlTab>('groups')
   const [view, setViewState] = useState<BoardView>('table')
   const [filters, setFiltersState] = useState<Filters>(EMPTY_FILTERS)
   const [sort, setSort] = useState<SortState>({ key: 'date', dir: 'desc' })
   const [incidents] = useState<Incident[]>(INCIDENTS)
-  const [groups, setGroups] = useState<Group[]>(seedGroups)
+  const [demoGroups, setDemoGroups] = useState<Group[]>(seedGroups)
+  const [configuredGroups, setConfiguredGroups] = useState<Group[]>(() => seedGroups().filter(group => group.id !== 'g4'))
+  const [teamsLoading, setTeamsLoading] = useState(false)
+  const [teamsError, setTeamsError] = useState<string | null>(null)
+  const [teamsRevision, setTeamsRevision] = useState(0)
+  const groups = role === 'admin' ? configuredGroups : demoGroups
+  const setGroups = useCallback((update: SetStateAction<Group[]>) => {
+    if (role === 'admin') setConfiguredGroups(update)
+    else setDemoGroups(update)
+  }, [role])
   const [audit, setAudit] = useState<AuditEntry[]>(seedAudit)
   const [policyDraft, setPolicyDraft] = useState<Record<string, CoreValues>>({})
   const [policyFilter, setPolicyFilter] = useState({ q: '', group: '' })
@@ -79,7 +102,84 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [openIncidentId, setOpenIncidentId] = useState<string | null>(null)
   const [channel, setChannel] = useState<ChannelRef | null>(null)
 
-  const profile = role ? PROFILES[role] : null
+  const profile: WorkspaceProfile | null = role
+    ? {
+        ...PROFILES[role],
+        ...(microsoftProfile
+          ? {
+              id: microsoftProfile.id,
+              name: microsoftProfile.displayName || microsoftProfile.userPrincipalName || PROFILES[role].name,
+              email: microsoftProfile.email || microsoftProfile.userPrincipalName || PROFILES[role].email,
+              initials: (microsoftProfile.displayName || microsoftProfile.userPrincipalName || PROFILES[role].name)
+                .split(/\s+/)
+                .slice(0, 2)
+                .map(part => part[0] ?? '')
+                .join('')
+                .toUpperCase(),
+            }
+          : {}),
+      }
+    : null
+
+  useEffect(() => {
+    let active = true
+    void loadCachedMicrosoftProfile()
+      .then(authenticatedProfile => {
+        if (!active || !authenticatedProfile) return
+        setMicrosoftProfile(authenticatedProfile)
+        setRole(current => current ?? 'user')
+      })
+      .catch(error => logger.error('auth.microsoft.restore_failed', error))
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const signInWithMicrosoft = useCallback(async () => {
+    setAuthLoading(true)
+    setAuthError(null)
+    try {
+      const authenticatedProfile = await signInMicrosoft()
+      setMicrosoftProfile(authenticatedProfile)
+      setRole('user')
+      setPage('console')
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Microsoft sign-in failed.'
+      setAuthError(message)
+      logger.error('auth.microsoft.sign_in_failed', error)
+    } finally {
+      setAuthLoading(false)
+    }
+  }, [])
+
+  const signOutMicrosoftAccount = useCallback(async () => {
+    await signOutMicrosoft()
+    setMicrosoftProfile(null)
+    setAuthError(null)
+  }, [])
+
+  useEffect(() => {
+    if (role !== 'admin') return
+    const controller = new AbortController()
+    setTeamsLoading(true)
+    setTeamsError(null)
+    logger.info('teams.refresh.started')
+    void fetchConfiguredTeams(controller.signal).then(directory => {
+      if (controller.signal.aborted) return
+      setConfiguredGroups(previous => mergeConfiguredTeams(directory, previous))
+      const validKeys = new Set(mergeConfiguredTeams(directory, []).flatMap(group => group.channels.map(channel => policyKey(group, channel))))
+      setPolicyDraft(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => validKeys.has(key))))
+      setLastSync(Date.now())
+      logger.info('teams.loaded', { count: directory.teams.reduce((count, team) => count + team.channels.length, 0) })
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return
+      setTeamsError(error instanceof Error ? error.message : 'Could not load configured channels.')
+      logger.error('teams.refresh.failed', error)
+    }).finally(() => {
+      if (!controller.signal.aborted) setTeamsLoading(false)
+    })
+    return () => controller.abort()
+  }, [role, teamsRevision])
 
   const mkAudit = useCallback(
     (action: string, target: string, detail: string, kind: AuditKind): AuditEntry => ({
@@ -170,7 +270,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setAudit(a => [...entries.reverse(), ...a])
     setPolicyDraft({})
     return entries.length
-  }, [groups, policyDraft, mkAudit])
+  }, [groups, policyDraft, mkAudit, setGroups])
 
   const jumpToPolicies = useCallback((groupId: string) => {
     setPage('control')
@@ -182,12 +282,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const updateChannel = useCallback((groupId: string, name: string, update: (c: Channel, g: Group) => Channel) => {
     setGroups(gs => gs.map(g => (g.id !== groupId ? g : { ...g, channels: g.channels.map(c => (c.name === name ? update(c, g) : c)) })))
-  }, [])
+  }, [setGroups])
 
   const setChannelsEnabled = useCallback(
-    (groupId: string, changes: { name: string; on: boolean }[]) => {
+    async (groupId: string, changes: { name: string; on: boolean }[]) => {
       const g = groups.find(x => x.id === groupId)
       if (!g) return
+      if (role === 'admin') {
+        const updates: Record<string, boolean> = {}
+        for (const change of changes) {
+          const channel = g.channels.find(c => c.name === change.name)
+          if (channel?.id) updates[channel.id] = change.on
+        }
+        if (Object.keys(updates).length) await saveChannelMonitoring(g.id, updates)
+      }
       const entries: AuditEntry[] = []
       const dropped: string[] = []
       const channels = g.channels.map(c => {
@@ -201,29 +309,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setAudit(a => [...entries.reverse(), ...a])
       if (dropped.length) setPolicyDraft(d => Object.fromEntries(Object.entries(d).filter(([k]) => !dropped.includes(k))))
     },
-    [groups, mkAudit],
+    [groups, mkAudit, role, setGroups],
   )
 
   const addChannel = useCallback(
     (groupId: string, name: string) => {
+      if (role === 'admin') return
       const g = groups.find(x => x.id === groupId)
       if (!g) return
       setGroups(gs => gs.map(x => (x.id === groupId ? { ...x, channels: [...x.channels, makeChannel(x, name)] } : x)))
       logAudit('Added channel', '#' + name, g.name, 'add')
     },
-    [groups, logAudit],
+    [groups, logAudit, role, setGroups],
   )
 
   const markRead = useCallback((ids: string[]) => setNotifRead(s => new Set([...s, ...ids])), [])
 
   const refresh = useCallback(() => {
+    if (role === 'admin') {
+      setTeamsRevision(value => value + 1)
+      return
+    }
     setRefreshing(true)
     window.setTimeout(() => {
       setRefreshing(false)
       setLastSync(Date.now())
       toast('Incident list refreshed from mock data.', { variant: 'success', title: 'Up to date' })
     }, 650)
-  }, [toast])
+  }, [toast, role])
 
   const dirtyCount = Object.keys(policyDraft).length
   useEffect(() => {
@@ -235,17 +348,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AppContextValue>(
     () => ({
-      role, profile, enterWorkspace, resetSession,
+      role, profile, authLoading, authError,
+      signInWithMicrosoft, signOutMicrosoft: signOutMicrosoftAccount,
+      enterWorkspace, resetSession,
       page, goTo, controlTab, setControlTab,
       view, setView, filters, setFilters, clearFilters, sort, setSort, filterByChannel,
       channel, openChannel,
-      incidents, groups, audit,
+      incidents, groups, teamsLoading, teamsError, audit,
       policyDraft, setDraft, discardDrafts, savePolicies, policyFilter, setPolicyFilter, flashGroup, jumpToPolicies,
       updateChannel, setChannelsEnabled, addChannel, logAudit,
-      notifRead, markRead, lastSync, refreshing, refresh,
+      notifRead, markRead, lastSync, refreshing: role === 'admin' ? teamsLoading : refreshing, refresh,
       openIncidentId, setOpenIncidentId,
     }),
-    [role, profile, enterWorkspace, resetSession, page, goTo, controlTab, view, setView, filters, setFilters, clearFilters, sort, filterByChannel, channel, openChannel, incidents, groups, audit, policyDraft, setDraft, discardDrafts, savePolicies, policyFilter, flashGroup, jumpToPolicies, updateChannel, setChannelsEnabled, addChannel, logAudit, notifRead, markRead, lastSync, refreshing, refresh, openIncidentId],
+    [role, profile, authLoading, authError, signInWithMicrosoft, signOutMicrosoftAccount, enterWorkspace, resetSession, page, goTo, controlTab, view, setView, filters, setFilters, clearFilters, sort, filterByChannel, channel, openChannel, incidents, groups, teamsLoading, teamsError, audit, policyDraft, setDraft, discardDrafts, savePolicies, policyFilter, flashGroup, jumpToPolicies, updateChannel, setChannelsEnabled, addChannel, logAudit, notifRead, markRead, lastSync, refreshing, refresh, openIncidentId],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

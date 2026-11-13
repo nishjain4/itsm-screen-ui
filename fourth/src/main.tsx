@@ -9,8 +9,17 @@ import { ToastProvider } from './components/Toast'
 import './index.css'
 import { AppProvider } from './state/AppState'
 import { theme } from './theme'
+import { installGlobalErrorLogging, logger } from './lib/logger'
 
-createRoot(document.getElementById('root')!).render(
+const removeErrorLogging = installGlobalErrorLogging()
+if (import.meta.hot) import.meta.hot.dispose(removeErrorLogging)
+logger.info('app.start')
+
+createRoot(document.getElementById('root')!, {
+  onUncaughtError: error => logger.error('react.uncaught_error', error),
+  onCaughtError: error => logger.error('react.caught_error', error),
+  onRecoverableError: error => logger.error('react.recoverable_error', error),
+}).render(
   <StrictMode>
     {/* enableCssLayer puts MUI styles in `@layer mui` so Tailwind utilities can override them. */}
     <StyledEngineProvider enableCssLayer>

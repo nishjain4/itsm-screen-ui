@@ -1,4 +1,5 @@
 import type { SvgIconComponent } from '@mui/icons-material'
+import Button from '@mui/material/Button'
 import ButtonBase from '@mui/material/ButtonBase'
 import Chip from '@mui/material/Chip'
 import type { ReactNode } from 'react'
@@ -33,6 +34,7 @@ function RoleCard({ role, title, desc, icon, tags, accent }: { role: Role; title
 }
 
 export function Gate() {
+  const { signInWithMicrosoft, authLoading, authError } = useApp()
   return (
     <section aria-labelledby="gate-title" className="grid min-h-screen bg-canvas lg:grid-cols-[1.05fr_1fr]">
       <div className="relative flex flex-col gap-8 overflow-hidden bg-[#0b1730] px-7 py-8 text-slate-200 sm:px-14 sm:py-10">
@@ -74,6 +76,16 @@ export function Gate() {
           </h2>
           <p className="text-muted">Your role determines which tools and controls are available.</p>
           <div className="mt-4 grid gap-3">
+            <Button
+              variant="contained"
+              disableElevation
+              onClick={() => void signInWithMicrosoft()}
+              disabled={authLoading}
+              fullWidth
+            >
+              {authLoading ? 'Signing in…' : 'Sign in with Microsoft'}
+            </Button>
+            {authError && <p role="alert" className="text-sm text-red-700">{authError}</p>}
             <RoleCard
               role="user"
               title="User workspace"

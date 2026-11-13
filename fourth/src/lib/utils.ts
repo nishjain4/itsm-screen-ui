@@ -1,4 +1,5 @@
 import { STATUS_ORDER } from '../data/mock'
+import { logger } from './logger'
 import type { Channel, CoreFeature, ExtraFeature, FeatureKey, Filters, Group, Incident, IncidentStatus, SortState } from '../types'
 
 export type Tone = 'error' | 'warning' | 'success' | 'info'
@@ -120,9 +121,14 @@ export function validateChannelName(name: string, g: Group) {
 
 export const store = {
   get(k: string, d: string) {
-    try { return localStorage.getItem('opspilot-' + k) ?? d } catch { return d }
+    try { return localStorage.getItem('opspilot-' + k) ?? d } catch (error) {
+      logger.error('storage.read.failed', error)
+      return d
+    }
   },
   set(k: string, v: string) {
-    try { localStorage.setItem('opspilot-' + k, v) } catch { /* storage unavailable */ }
+    try { localStorage.setItem('opspilot-' + k, v) } catch (error) {
+      logger.error('storage.write.failed', error)
+    }
   },
 }

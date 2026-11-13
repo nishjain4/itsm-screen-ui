@@ -33,6 +33,7 @@ export interface CoreValues {
 }
 
 export interface Channel extends CoreValues {
+  id?: string
   name: string
   enabled: boolean
   /** Summary interval in minutes (string to mirror form input). */

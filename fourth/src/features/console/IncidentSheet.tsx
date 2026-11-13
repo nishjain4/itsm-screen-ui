@@ -9,6 +9,7 @@ import { Person, StatusChip, ZoomLink, useDemoLink } from '../../components/ui'
 import { formatDate } from '../../lib/utils'
 import { useApp } from '../../state/AppState'
 import type { Incident } from '../../types'
+import { logger } from '../../lib/logger'
 
 type Step = [SvgIconComponent, string, string]
 
@@ -34,10 +35,13 @@ export function IncidentSheet({ fullPage = false }: { fullPage?: boolean }) {
   const close = () => app.setOpenIncidentId(null)
 
   const copy = async (id: string) => {
+    logger.info('incident.copy.started')
     try {
       await navigator.clipboard.writeText(id)
+      logger.info('incident.copy.completed')
       toast(`${id} copied to clipboard.`, { variant: 'success' })
-    } catch {
+    } catch (error) {
+      logger.error('incident.copy.failed', error)
       toast('Clipboard is unavailable in this browser context.', { variant: 'warning' })
     }
   }

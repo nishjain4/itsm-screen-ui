@@ -31,6 +31,7 @@ export function ChannelManagerDialog({ groupId, onClose }: { groupId: string; on
   const [toggles, setToggles] = useState<Record<string, boolean>>(() => Object.fromEntries((g?.channels ?? []).map(c => [c.name, c.enabled])))
   const [name, setName] = useState('')
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
   if (!g) return null
 
   const save = async () => {
@@ -63,14 +64,21 @@ export function ChannelManagerDialog({ groupId, onClose }: { groupId: string; on
       })
       if (!ok) return
     }
-    app.setChannelsEnabled(g.id, Object.entries(toggles).map(([n, on]) => ({ name: n, on })))
-    if (clean) app.addChannel(g.id, clean)
-    toast('Channel monitoring changes saved.', { variant: 'success', title: 'Changes saved' })
-    onClose()
+    setSaving(true)
+    try {
+      await app.setChannelsEnabled(g.id, Object.entries(toggles).map(([n, on]) => ({ name: n, on })))
+      if (clean) app.addChannel(g.id, clean)
+      toast('Channel monitoring changes saved.', { variant: 'success', title: 'Changes saved' })
+      onClose()
+    } catch (error: unknown) {
+      toast(error instanceof Error ? error.message : 'Could not save channel monitoring.', { variant: 'error', title: 'Save failed' })
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm" aria-labelledby="mgr-title">
+    <Dialog open onClose={saving ? undefined : onClose} fullWidth maxWidth="sm" aria-labelledby="mgr-title">
       {titleWithDesc('mgr-title', 'Manage channels', `${g.name} · Toggling monitoring never creates or deletes the underlying Teams channel.`)}
       <DialogContent dividers>
         {g.channels.map(c => (
@@ -84,6 +92,7 @@ export function ChannelManagerDialog({ groupId, onClose }: { groupId: string; on
               label={<span className="text-[12.5px] text-muted">Monitor</span>}
               control={
                 <Switch
+                  disabled={saving}
                   checked={!!toggles[c.name]}
                   onChange={e => setToggles(t => ({ ...t, [c.name]: e.target.checked }))}
                   slotProps={{ input: { role: 'switch', 'aria-label': `Monitor #${c.name}` } }}
@@ -92,7 +101,7 @@ export function ChannelManagerDialog({ groupId, onClose }: { groupId: string; on
             />
           </div>
         ))}
-        <TextField
+        {app.role !== 'admin' && <TextField
           id="new-channel-name"
           fullWidth
           size="small"
@@ -107,11 +116,11 @@ export function ChannelManagerDialog({ groupId, onClose }: { groupId: string; on
           helperText={error || 'Demo only: in production, choose from channels returned by Microsoft Graph instead of accepting an arbitrary name.'}
           sx={{ mt: 2.5 }}
           slotProps={{ inputLabel: { shrink: true }, htmlInput: { autoComplete: 'off' } }}
-        />
+        />}
       </DialogContent>
       <DialogActions sx={{ px: 3, py: 1.5 }}>
-        <Button variant="outlined" color="inherit" onClick={onClose}>Cancel</Button>
-        <Button variant="contained" onClick={save}>Save changes</Button>
+        <Button variant="outlined" color="inherit" onClick={onClose} disabled={saving}>Cancel</Button>
+        <Button variant="contained" onClick={save} disabled={saving}>{saving ? 'Saving...' : 'Save changes'}</Button>
       </DialogActions>
     </Dialog>
   )
@@ -130,7 +139,7 @@ export function AddChannelDialog({ open, onClose }: { open: boolean; onClose: ()
   const [error, setError] = useState('')
   if (!g) return null
 
-  const submit = () => {
+  const submit = async () => {
     if (channel === NEW) {
       const clean = name.trim().replace(/^#/, '')
       const err = clean ? validateChannelName(clean, g) : 'Enter a channel name.'
@@ -142,7 +151,12 @@ export function AddChannelDialog({ open, onClose }: { open: boolean; onClose: ()
       app.addChannel(g.id, clean)
       toast(`#${clean} added to the ${g.name} monitoring scope.`, { variant: 'success', title: 'Channel added' })
     } else {
-      app.setChannelsEnabled(g.id, [{ name: channel, on: true }])
+      try {
+        await app.setChannelsEnabled(g.id, [{ name: channel, on: true }])
+      } catch (error: unknown) {
+        toast(error instanceof Error ? error.message : 'Could not save channel monitoring.', { variant: 'error', title: 'Save failed' })
+        return
+      }
       toast(`#${channel} added to the ${g.name} monitoring scope.`, { variant: 'success', title: 'Channel added' })
     }
     onClose()

@@ -74,14 +74,11 @@ export function ControlRoom({ onAddChannel }: { onAddChannel: () => void }) {
             }}
           />
         )}
-        <Button variant="contained" startIcon={<AddIcon />} onClick={onAddChannel} sx={{ mb: 1 }}>
+        {app.role !== 'admin' && <Button variant="contained" startIcon={<AddIcon />} onClick={onAddChannel} sx={{ mb: 1 }}>
           Add channel
-        </Button>
+        </Button>}
       </div>
 
-      <Alert severity="info" variant="outlined" className="mb-4.5 tint-primary" sx={{ color: 'text.primary', borderColor: 'primary.main' }}>
-        <strong>Policies are configured per channel.</strong> Removing a channel stops bot monitoring; it does not delete the Teams channel. Every change is recorded in the audit log.
-      </Alert>
 
       <div role="tabpanel" id={`panel-${app.controlTab}`} aria-labelledby={`tab-${app.controlTab}`} tabIndex={0} className="flex flex-1 flex-col outline-none">
         {app.controlTab === 'groups' && <GroupsTab onManage={setManage} />}

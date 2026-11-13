@@ -118,6 +118,7 @@ export function UserMenu({ onLeave, inTopbar = false }: { onLeave: (signOut: boo
           <strong className="block text-[14px]">{p.name}</strong>
           <small className="block text-[13px] text-muted">{p.role}</small>
           <small className="text-[13px] text-muted">{p.email}</small>
+          {p.id && <small className="mt-1 block break-all text-[11px] text-muted">User ID: {p.id}</small>}
         </div>
         <Divider />
         <MenuItem onClick={() => { close(); onLeave(false) }}>

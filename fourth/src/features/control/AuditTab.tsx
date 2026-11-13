@@ -13,6 +13,7 @@ import { Person, SectionTitle } from '../../components/ui'
 import { downloadCsv, formatDateTime, plural, relTime, toCsv, today } from '../../lib/utils'
 import { useApp } from '../../state/AppState'
 import type { AuditKind } from '../../types'
+import { loggedAction, logger } from '../../lib/logger'
 
 const KIND_ICON: Record<AuditKind, ReactNode> = {
   policy: <TuneIcon sx={{ fontSize: 16 }} />,
@@ -24,10 +25,11 @@ const KIND_ICON: Record<AuditKind, ReactNode> = {
 export function AuditTab() {
   const { audit } = useApp()
   const toast = useToast()
-  const exportAudit = () => {
+  const exportAudit = loggedAction('audit.export', () => {
     downloadCsv(`opspilot-audit-${today()}.csv`, toCsv([['Timestamp', 'Actor', 'Action', 'Target', 'Details'], ...audit.map(a => [new Date(a.at).toISOString(), a.actor, a.action, a.target, a.detail])]))
     toast(`${plural(audit.length, 'audit entry', 'audit entries')} exported.`, { variant: 'success', title: 'Export ready' })
-  }
+    logger.info('audit.export_download_requested', { count: audit.length })
+  })
   return (
     <>
       <SectionTitle

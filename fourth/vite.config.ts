@@ -1,12 +1,25 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { defineConfig, loadEnv } from 'vite'
 
-// https://vite.dev/config/
-export default defineConfig({
+const configDirectory = dirname(fileURLToPath(import.meta.url))
+
+export default defineConfig(({ mode }) => {
+  const backendEnv = loadEnv(mode, resolve(configDirectory, '../../EJ-poc'), '')
+
+  return {
+  define: {
+    'import.meta.env.VITE_ENTRA_CLIENT_ID': JSON.stringify(backendEnv.CLIENT_ID ?? ''),
+    'import.meta.env.VITE_ENTRA_TENANT_ID': JSON.stringify(backendEnv.TENANT_ID ?? ''),
+  },
   server: {
     host: '0.0.0.0',
-    port: 5175
+    port: 5175,
+    proxy: {
+      '/api': { target: 'http://127.0.0.1:8000', changeOrigin: true },
+    },
   },
   base: './',
   plugins: [react(), tailwindcss()],
@@ -22,4 +35,5 @@ export default defineConfig({
       },
     },
   },
+  }
 })
